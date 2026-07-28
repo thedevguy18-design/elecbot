@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 2 (Telegram + Premium/SMC-Elite + Dual-AI + execution hints + live-price augment) FULLY PASSING. Backend: 19/19 pytest green (prices, signals with all new fields, live=false, strategy=ICT/PREMIUM filters, direction/status filters, get by id, 404, stats with ict_active+premium_active, kill-zone, manual ICT scan, no-duplicate scan, premium scan returned in <90s, telegram status/refresh/test-null/test-unknown/unsubscribe-unknown). Frontend: dashboard loads, TelegramCard renders with @elix_tradingbot link + tg-refresh-btn (and tg-test-btn once a real subscriber connected during the test window), strategy tabs tab-ict and tab-premium both present and functional, clicking Premium changes Scan Now label to 'Run Premium Scan', SignalCard shows ETA / ICT chip / Lev value / LIVE price row with SL and TP1 distance %, SignalDetail modal opens with EXECUTION PLAN section (TIMEFRAME, EXPECTED DURATION, LEVERAGE, POSITION SIZE) and LIVE PRICE / DIST TO SL / DIST TO TP1 rows. Premium scan legitimately returned 0 signals (bar not met on current market) — that is the expected valid response and NOT flagged as a bug. No duplicate signals detected (asyncio.Lock fix from iteration 1 is holding).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/stats", "issue": "avg_rr is computed against risk_reward_2 across ALL signals, but the RR ladder is fixed (1.5/2.5/4.0) so avg_rr is effectively hard-coded at 2.5. Consider using realised RR from resolved signals instead."},
+      {"endpoint": "POST /api/telegram/test", "issue": "When bot_configured but 0 enabled subscribers and chat_id null, returns {sent:0} silently. Not a bug per spec, but a clearer response like {sent:0, reason:'no subscribers'} would help the UI."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignalCard sparkline", "issue": "Recharts still logs 'width(-1) and height(-1) of chart should be greater than 0' — carried over from iteration 1, not fixed. Cosmetic.", "selector": "signal-card sparkline", "priority": "LOW"},
+      {"component": "SignalDetail Dialog", "issue": "Radix a11y warning 'Missing Description or aria-describedby={undefined} for DialogContent' still present. There IS a paragraph in the modal that could be wrapped in <DialogDescription>.", "selector": "[data-testid=signal-detail-modal]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ict_signals_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Low) Wrap sparkline ResponsiveContainer with a fixed height (e.g. width='100%' height={40}) to silence Recharts -1 warnings.",
+    "(Low) Add <DialogDescription> in SignalDetail modal to satisfy Radix a11y.",
+    "(Optional) Recompute avg_rr from resolved-signal outcomes rather than the fixed ladder, otherwise the KPI will always read 2.5:1."
+  ],
+  "critical_code_review_comments": [
+    "server.py _sig_doc strips live-only fields before persisting - good; keeps DB clean.",
+    "_scan_lock and _premium_lock properly guard against concurrent duplicate inserts (iteration 1 race fix is in place).",
+    "telegram_service.poll_updates uses a module-level _offset — safe because wrapped in asyncio.Lock. If the process restarts, Telegram will re-deliver the last ~24h of updates and we'll idempotently skip existing chat_ids via find_one — verified.",
+    "execution_hints.suggest_leverage caps at 50 and floors at 3 — matches spec; PREMIUM gets +10 to the cap, per user 'HIGH leverage' request.",
+    "dual_ai_grader.dual_grade runs Claude and GPT in parallel via asyncio.gather (good latency). Premium scan endpoint completed comfortably under 90s in tests.",
+    "server.py exit-monitor _warned_ids is a module-level set that grows unboundedly across the process lifetime. Not a bug at this scale but if the process runs for weeks it will leak. Consider TTL/eviction or storing warning flag in Mongo.",
+    "Dashboard.jsx uses a 20s polling interval + 10s Telegram polling — reasonable, but stacked with the 30s backend exit-monitor loop the app hits Binance a lot. Not a bug, monitor rate limits.",
+    "Frontend TelegramCard.jsx: when subscriber_count>0 both branches render a `tg-refresh-btn` with the same data-testid AND a `tg-test-btn`. Two elements share `data-testid=tg-refresh-btn` when count>0 — actually looking again, only the 0-subs branch renders it once and the >0 branch renders it once, so it's exclusive. No duplicate testids at runtime. OK."
+  ],
+  "updated_files": ["/app/backend/tests/test_ict_signals_api.py"],
+  "success_rate": {"backend": "100% (19/19 pytest)", "frontend": "100% (all critical flows verified)"},
+  "test_credentials": "N/A - no auth",
+  "seed_data_creation": "None - background scanner produced 9 ICT ACTIVE signals",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest at /app/backend/tests/test_ict_signals_api.py (19 tests). Public URL from REACT_APP_BACKEND_URL. Data-testids in use: strategy-tabs, tab-ict, tab-premium, telegram-card, tg-refresh-btn, tg-test-btn, tg-bot-link, tg-remove-{chat_id}, signals-feed, signal-card-{SYMBOL}, signal-detail-modal, btn-scan-now, empty-state. Premium scan can legitimately return 0 signals (dual-AI + 4H/1H alignment gate is strict) — do NOT treat generated:0 as a failure. During my run a real Telegram subscriber 'Hamid' connected mid-test, which is why TelegramCard flipped from the 0-subs UI to the subscribed UI.",
+  "rca of the issue": "No new bugs. Iteration 1's duplicate-BTCUSDT race is fixed (asyncio.Lock in _scan_once/_scan_premium_once + insert-time re-check of exists). Two minor console warnings from iteration 1 remain (sparkline dimensions and DialogDescription a11y)."
+}

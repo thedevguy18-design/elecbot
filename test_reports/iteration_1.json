@@ -1,0 +1,46 @@
+{
+  "summary": "Backend: 11/11 pytest passing (prices, signals list+filters, get by id, 404, manual scan, no-duplicate scan, stats, kill-zone). Frontend: dashboard loads, TopBar/PriceTicker/hero/KPI stats/Kill Zone/FilterBar/9 SignalCards render. SignalDetail modal opens with all trade levels, ICT confluence weights, Claude AI reasoning (601 chars). Filter direction=LONG narrows 9->3 cards, Reset restores 9. Scan Now button clickable. However, confirmed a real backend concurrency bug producing duplicate ACTIVE signals for BTCUSDT.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "startup lifespan / POST /api/signals/scan", "issue": "Duplicate ACTIVE signals for BTCUSDT (2 rows with identical entry/SL/TP levels). Root cause: in server.py lifespan(), _seed_if_empty() and _scanner_loop() are launched as concurrent asyncio tasks. Both call _scan_once() at the same time before either has persisted anything, so both compute active_symbols={} and each insert a fresh BTCUSDT signal. Fix: await _seed_if_empty() before starting the scanner loop, OR guard _scan_once with an asyncio.Lock, OR add a unique index on (symbol,status='ACTIVE').", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/signals/scan", "issue": "No idempotency lock - two rapid concurrent scan requests could also insert duplicates for symbols that don't yet have ACTIVE signals."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignalCard / sparkline", "issue": "Recharts warns 'width(-1) and height(-1) of chart should be greater than 0' many times per page load. ResponsiveContainer has no width/height set on parent. Cosmetic (charts still render) but pollutes console. Add fixed min-width/height or ensure parent has computed dimensions.", "selector": "signal-card sparkline", "priority": "LOW"},
+      {"component": "SignalDetail dialog", "issue": "React a11y warning: 'Missing Description or aria-describedby={undefined} for DialogContent'. Add <DialogDescription> or aria-describedby.", "selector": "[data-testid=signal-detail-modal]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard KPI grid", "issues": ["'Best Pair · 7D' shows em-dash placeholder because no resolved TP hits yet - acceptable early state; consider showing 'Awaiting first close' copy"]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ict_signals_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix duplicate BTCUSDT ACTIVE signal by making lifespan startup sequential (await seed before starting scanner loop) OR wrap _scan_once() in an asyncio.Lock, and clean up the existing duplicate row from Mongo.",
+    "Add unique-ish safeguard: partial unique index on {symbol:1, status:1} where status='ACTIVE', or an in-code check right before insert_one.",
+    "Silence Recharts width/height=-1 warnings in SignalCard sparkline by giving ResponsiveContainer a definite height (e.g. h-10 with explicit width via aspect or width='100%' height={40}).",
+    "Add DialogDescription (or aria-describedby) to SignalDetail dialog for a11y."
+  ],
+  "critical_code_review_comments": [
+    "server.py lifespan(): _seed_if_empty and _scanner_loop are launched concurrently -> race condition causing duplicate ACTIVE signals (confirmed in production data).",
+    "_scan_once() computes active_symbols once at start; no lock. Rapid concurrent /api/signals/scan calls will double-insert.",
+    "ict_engine.analyze(): OTE 'in_ote' calc uses impulse_high = max(c[2] for c in candles[lows[-1]:]) which is O(n) per call - fine, but note impulse_low variable defined but unused in LONG branch.",
+    "server.py stats(): avg_rr averages risk_reward_2 across ALL signals but the RR ladder is fixed (1.5/2.5/4.0) so avg_rr will always be 2.5 - dashboard label 'Avg RR 2.5:1' is essentially hardcoded. Consider removing or replacing with realised RR from resolved signals.",
+    "No pagination / sorting index on signals collection; .sort('created_at', -1) will get slow at scale (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_ict_signals_api.py"],
+  "success_rate": {"backend": "100% (11/11 pytest, but 1 data-correctness bug found via UI review)", "frontend": "95% (all flows work; minor console warnings)"},
+  "test_credentials": "N/A - no auth",
+  "seed_data_creation": "None - used existing signals produced by background scanner",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest suite lives at /app/backend/tests/test_ict_signals_api.py (11 tests, all passing). Public URL from REACT_APP_BACKEND_URL. Confirmed dupe of BTCUSDT ACTIVE due to startup race; verify fix with: curl .../api/signals?status=ACTIVE | jq '[.[].symbol]|group_by(.)|map({s:.[0],n:length})'. Frontend data-testids used: btn-scan-now, signal-card-{SYMBOL}, filter-{status|direction|type|confidence|reset}, signal-detail-modal, signal-detail-reasoning. Scan Now toast rendered by sonner but sonner mounts under [data-sonner-toaster]; give it ~2s after click to appear.",
+  "rca of the issue": "Root cause of duplicate BTCUSDT ACTIVE signals: /app/backend/server.py lifespan() creates two concurrent asyncio tasks - boot_task = _seed_if_empty() and task = _scanner_loop(). _seed_if_empty checks count==0 and calls _scan_once(); _scanner_loop also immediately calls _scan_once() on first iteration. Both fetch _existing_active_symbols() concurrently while the collection is still empty (or before the peer's inserts commit), each iterates DEFAULT_SYMBOLS and inserts a fresh signal for BTCUSDT (the first symbol). Reproduction: drop signals collection and restart backend - within ~5s two BTCUSDT ACTIVE rows appear. Mitigation: (1) await _seed_if_empty() BEFORE starting the scanner loop (simplest), or (2) wrap _scan_once body in a module-level asyncio.Lock, or (3) create a MongoDB partial unique index: db.signals.create_index([('symbol',1)], unique=True, partialFilterExpression={'status':'ACTIVE'}). Clean the current duplicate with: db.signals.delete_one({'symbol':'BTCUSDT','status':'ACTIVE', <older id>})."
+}

@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 3 (Cosmic + Alpha ASTRO tab, /api/history backtest curve, /api/candles, daily 22:30 PKT report, Auto-BE nudge wiring, GPT-5.2 expert_take, SVG CandleChart) FULLY PASSING. Backend: 36/36 pytest green (17 new iteration-3 tests + 19 regression from iterations 1&2). New endpoints verified: GET /api/cosmic returns full CosmicContext (Full Moon 99.2% / Mercury Direct / Day 28 / Numerology 9 / BULLISH bias / 3 notes); GET /api/history days=7|14|30|60 returns curve of exact length with date/total/wins/losses/win_rate + by_pair + by_strategy; strategy=ICT filter narrows by_strategy; days=0 and days=500 both correctly rejected with 422. GET /api/candles/BTCUSDT returns 60 OHLCV with limit=5 boundary honoured and 4/501 returning 400. GET /api/reports/daily/preview returns {summary,text} with 'Daily Report' header; POST /api/reports/daily/send returns {sent:int, summary} (sent=1 to subscriber Hamid). POST /api/signals/scan/astro produced ASTRO signals (INJUSDT etc.) with strategy=ASTRO, risk_reward_3==6.0, concepts include MOON+ZAKA+NUM (MRX absent because Mercury is direct today). GET /api/signals?strategy=ASTRO filters correctly. /api/stats now exposes astro_active (verified ict+premium+astro <= active_count). Signal model exposes expert_take field (nullable). Frontend: three tabs (tab-ict, tab-premium, tab-astro) all render; clicking ASTRO reveals CosmicPanel with Moon/Mercury/Day/Numerology values and flips scan button label to 'Run Cosmic Scan'; btn-history toggles HistoryPanel with 4 day selectors (7/14/30/60); btn-send-report present; signal-detail-modal opens on card click and renders candle-chart-INJUSDT SVG with ENTRY/SL/TP1/TP2/TP3 dashed level lines (verified via inner SVG contains 'ENTRY','SL','TP1' text and >5 <line> elements). Expert-take section is conditional and did not render for the ICT signal opened (expert_take was null on that signal — correct behaviour, section only shows when populated).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignalCard sparkline / any Recharts container that briefly renders at 0px", "issue": "Recharts 'width(-1) and height(-1) of chart should be greater than 0' warning still logs on tab switch (also fires now for HistoryPanel AreaChart during layout). Cosmetic, carried over from iter 1&2.", "selector": "AreaChart / Sparkline", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration3.py",
+    "/app/backend/tests/test_ict_signals_api.py",
+    "/app/test_reports/pytest/iter3_results.xml",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Low) Wrap Recharts AreaChart in HistoryPanel with a min-width parent OR pass explicit width to ResponsiveContainer to silence the -1/-1 warning (same fix pattern as Sparkline note from iter 2).",
+    "(Optional) The Auto-BE nudge code path in _resolve_active_signals is only wired via _be_nudged_ids in-memory set — if the process restarts between TP1_HIT resolution and future TP2/TP3 fills there is a tiny window where a duplicate nudge could send after restart because the set is not persisted. Consider storing `be_nudged: true` on the signal doc for durability.",
+    "(Optional) build_daily_summary queries 'created_at >= now-24h', but the daily loop fires at 17:30 UTC every day — the window will include the previous evening + morning rather than a strict calendar 'day'. If the intent is a PKT calendar day (00:00-24:00 PKT), the window should be aligned to PKT midnight. Not a bug per spec, just noting."
+  ],
+  "critical_code_review_comments": [
+    "server.py grew to 855 lines — approaching the 700-line split guideline. Consider extracting scanner loops (_scan_once/_scan_premium_once/_scan_astro_once/_resolve_active_signals) into a scanner.py module and endpoint groups into routers.",
+    "_be_nudged_ids and _warned_ids are module-level sets that grow unboundedly across the process lifetime. Small at this scale but persist warning/nudge state to Mongo for durability + memory bounds.",
+    "expert_take() uses gpt-5.2 and is awaited synchronously inside every scan loop iteration (_scan_once, _scan_premium_once, _scan_astro_once) — this serialises the scan and can slow it down when many symbols qualify. Consider gathering ai_reasoning + expert_take + tg broadcast concurrently with asyncio.gather.",
+    "astro_engine.numerology_digit uses string concatenation of day+month+year — the digit-sum reduction is correct but it silently mishandles years < 1000 (not an issue for 2026 but brittle if backtesting historical data).",
+    "reports.build_daily_summary uses since_iso = (now - 24h).isoformat() and does ISO string comparison — works because created_at is always stored as isoformat with timezone, but a subtle issue if any doc has a naive datetime (none do in current code — verified).",
+    "astro_engine _julian_day formula is correct; moon_phase label thresholds are boundary-sensitive (phase==0.03 == 'New Moon') — Full Moon today at 99.2% matches astronomical reality — good sanity check.",
+    "candles endpoint validates limit AFTER catching Binance exception — order is fine because HTTPException(400) is raised in a separate branch, but returning 502 with the raw exception string could leak internal detail. Consider a generic 'upstream unavailable' message.",
+    "/api/history uses ISO-string comparison with $gte on created_at — correct because all records use isoformat with timezone. days query is capped at 90 which is stricter than the frontend's max day-selector of 60 — good.",
+    "CandleChart.jsx fetches candles on every modal open — no caching. Fine for single-user, but at scale consider a small SWR-style cache per (symbol,timeframe,limit).",
+    "Dashboard.jsx: onSendReport doesn't disable the button while in-flight → user could double-click and broadcast twice. Add a `sending` state, disable btn-send-report while pending."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration3.py (new)",
+    "/app/backend/tests/test_ict_signals_api.py (updated 1 assertion to include 'ASTRO' as valid strategy)"
+  ],
+  "success_rate": {"backend": "100% (36/36 pytest across iter1-3)", "frontend": "100% (all iteration-3 UI flows verified)"},
+  "test_credentials": "N/A",
+  "seed_data_creation": "None — background scanners produced ICT/ASTRO signals organically. During test run ASTRO scan generated INJUSDT + others; Telegram broadcast counted 1 send to real subscriber Hamid (intentional per handoff note).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests: /app/backend/tests/test_iteration3.py (17 tests) + /app/backend/tests/test_ict_signals_api.py (19 tests). Run via `pytest backend/tests/ -v`. NEW data-testids in iteration 3: tab-astro, cosmic-panel, btn-history, btn-send-report, history-panel, history-days-{7|14|30|60}, history-strat-{STRAT}, history-pair-{SYMBOL}, candle-chart-{SYMBOL}, signal-detail-expert. Signal detail modal now includes CandleChart which fetches from /api/candles/{symbol} on open (Binance data-api). Expert-take section is conditional — if signal.expert_take is null it's not rendered (verified on INJUSDT). ASTRO scanner may legitimately return 0 signals when cosmic bias filters mismatch direction — currently produces signals because bias is BULLISH and MRX is off. Bot @elix_tradingbot still has subscriber Hamid — DO NOT unsubscribe. POST /api/reports/daily/send actually broadcasts, so keep test uses minimal (1 send/test). The _last_daily_report_date guard prevents duplicate sends in the 17:30 UTC gate.",
+  "rca of the issue": "No new bugs found in iteration 3. One pre-existing assertion in the regression test file needed updating to allow the new 'ASTRO' strategy value — fixed. Recharts width(-1) warnings persist from iter 1&2 (cosmetic). Everything else nominal — all 36 tests green."
+}

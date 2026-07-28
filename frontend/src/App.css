@@ -1,0 +1,6 @@
+/* App.css — minimal overrides; heavy lifting lives in index.css */
+.App {
+  min-height: 100vh;
+  position: relative;
+  z-index: 2;
+}
