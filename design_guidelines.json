@@ -1,0 +1,105 @@
+{
+  "project_name": "Crypto Trading Signals AI Agent",
+  "theme": "dark",
+  "design_archetype": "The Performance Pro & Technical High-Contrast",
+  "emotion_and_tone": "Institutional, data-dense, authoritative, precise, and instantaneous. It should feel like a next-generation Bloomberg terminal built for modern scalpers.",
+  "typography": {
+    "primary_heading_font": "Chivo",
+    "secondary_body_font": "Manrope",
+    "data_and_numbers_font": "JetBrains Mono",
+    "rules": [
+      "No generic fonts like Inter, Roboto, or Open Sans for headings.",
+      "Use JetBrains Mono for ALL tickers, prices, percentages, timestamps, and confidence scores to ensure precise vertical alignment and a 'terminal' feel.",
+      "Headings should use tight tracking (tracking-tight) to feel dense and professional.",
+      "Use overlines for labels (e.g., TRADE TYPE, ENTRY) with uppercase, text-xs, and wide tracking (tracking-widest)."
+    ]
+  },
+  "colors": {
+    "background": "#080A0C",
+    "surface": "#111418",
+    "surface_hover": "#1A1D24",
+    "border": "#222B36",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#8A94A6",
+    "status": {
+      "long_profit": "#00E676",
+      "short_loss": "#FF3B30",
+      "neutral_info": "#007AFF",
+      "warning_alert": "#FFD60A"
+    },
+    "rules": [
+      "Avoid pure black (#000000); use the tinted Deep Obsidian (#080A0C) for depth.",
+      "Use functional colors strictly: Green ONLY for Long/Profit/Win, Red ONLY for Short/Loss. Do not use them for decorative elements.",
+      "Text contrast must be APCA compliant. Secondary text must remain readable."
+    ]
+  },
+  "visual_enhancers": {
+    "borders_and_radii": "Sharp and precise. Max border-radius of 4px (rounded-sm) for cards, chips, and buttons. 1px solid borders (border-border) define structure.",
+    "shadows": "Minimal. Rely on 1px borders and surface background differences for depth instead of soft shadows. Use subtle glowing drop-shadows only for active 'Live' indicators.",
+    "textures": "Include a very subtle noise/grain texture overlay on the main background to prevent digital flatness.",
+    "glassmorphism": "Use sparingly. Only for sticky top navigation or floating tooltips (backdrop-blur-md bg-[#111418]/80)."
+  },
+  "grids_and_layouts": {
+    "strategy": "High Density Grid (Mode B for Dashboards).",
+    "container": "Full width with side padding. Not center-aligned. Use grid-cols-12 for fine-grained control.",
+    "spacing": "Tight padding inside data cells (p-3 to p-4) to maximize information density, but generous margins between major dashboard sections.",
+    "patterns": [
+      "Top-left KPI Pattern: Place the most critical stats (Total Signals, Win Rate) at the top.",
+      "Tri-pane or Sidebar layout: Left sidebar for navigation/filters, center for live signal feed, right panel for active signal detail or market overview."
+    ]
+  },
+  "component_strategy": {
+    "cards": "Flat, 1px border, no heavy shadow. Use dense tabular layouts inside.",
+    "chips_and_badges": "Used for ICT concepts (FVG, OB, MSS) and Trade Types (Scalp). They should have a subtle background (e.g., bg-blue-500/10 text-blue-400) and sharp corners.",
+    "buttons": "Rectangular and crisp. Primary action (like 'Refresh') should use a subtle gradient or brand color border, not overwhelming solid bright colors that distract from the data.",
+    "tables_and_lists": "Align numbers and prices to the right. Use monospace fonts. Striped rows or hover highlights (bg-surface-hover) for scannability.",
+    "charts": "Use Recharts. Minimalist sparklines for mini-chart previews. Remove heavy grid lines, use single-color stroke matching the direction (green/red) and a subtle gradient fill."
+  },
+  "motion_and_interaction": {
+    "live_updates": "When a new signal arrives or a price ticks, flash the background of that specific cell/card briefly (e.g., bg-green-500/20 fading to transparent).",
+    "hover_states": "Cards translate-y-0. No floating. Instead, border color brightens (border-slate-500) and background lightens slightly.",
+    "transitions": "Use transition-colors duration-200. Do not use 'transition-all'."
+  },
+  "accessibility": {
+    "contrast": "Ensure all text against dark surfaces is legible. Use text-white for primary data, text-slate-400 for labels.",
+    "testing": "All interactive elements (filters, signal cards, refresh buttons) MUST include data-testid attributes (e.g., data-testid='filter-scalp', data-testid='signal-card-btc')."
+  },
+  "media": {
+    "icons": "Use lucide-react. Keep stroke-width to 1.5 for a sharp, technical appearance.",
+    "image_urls": [
+      {
+        "category": "User Avatar",
+        "url": "https://images.unsplash.com/photo-1614010966237-74489a16848b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxtYW4lMjBwb3J0cmFpdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc4NTI1NTUyNXww&ixlib=rb-4.1.0&q=85",
+        "description": "Professional dark portrait for the user profile avatar in the top right."
+      },
+      {
+        "category": "Empty State Background / Decorative Tech",
+        "url": "https://images.unsplash.com/photo-1758073519996-6d3c63b4922c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjBkYXRhJTIwdGVjaHxlbnwwfHx8fDE3ODUyNTU1MTl8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract blue glowing dots. Use as a highly opaque (10% opacity) background image for the 'No Active Signals' empty state."
+      }
+    ]
+  },
+  "3d_and_libraries": {
+    "charts": "recharts (for data visualization)",
+    "notifications": "sonner (for new signal toast notifications)",
+    "icons": "lucide-react",
+    "animations": "framer-motion (for staggering list entrances)"
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "You tend to converge toward generic, 'on distribution' outputs. Avoid this: make creative, distinctive frontends that surprise and delight.",
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts. Use left/right alignment strategically for data.",
+    "Create depth through layered design elements with precise z-index hierarchy, not heavy shadows.",
+    "Use glass-morphism effects with backdrop filters strictly where content scrolls underneath.",
+    "You MUST NOT apply universal transition (e.g., transition: all). Always add transitions for specific properties.",
+    "You MUST NOT center align the app container. Do not add '.App { text-align: center; }' in the css file.",
+    "Use sharp or slightly rounded (rounded-sm) component edges to fit the technical trading vibe.",
+    "NEVER use AI assistant Emoji characters (🤖🧠💭💡🔮🎯) for icons.",
+    "Every interaction needs micro-animations - hover states, explicit active states.",
+    "Use 2x more padding than usual to give data room to breathe.",
+    "Subtle grain textures and custom selection states separate good from extraordinary.",
+    "All components must be in .js files, not .tsx.",
+    "Do NOT use transparent backgrounds for dropdowns or modals where content sits underneath."
+  ],
+  "instructions_to_main_agent": "Implement a high-density, terminal-like Crypto Trading Dashboard. Prioritize data legibility. Use the specified fonts (Chivo, Manrope, JetBrains Mono) dynamically via Google Fonts. Build custom dense signal cards displaying pair, direction, ICT concepts, entry/SL/TP targets, and AI reasoning. Ensure functional use of colors (Green/Red). Include data-testid on all interactive elements. Use Recharts for mini trend charts. Ensure the layout is responsive but optimized for large desktop screens typical of trading setups."
+}
